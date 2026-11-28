@@ -8,3 +8,6 @@ xcuserdata/
 
 # Personal signing settings
 Config/Local.xcconfig
+
+# Private notes
+TODO.md

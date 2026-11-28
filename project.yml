@@ -14,7 +14,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    CURRENT_PROJECT_VERSION: "3"
     CODE_SIGN_STYLE: Automatic
     ENABLE_USER_SCRIPT_SANDBOXING: YES
 
@@ -107,8 +107,9 @@ targets:
     sources:
       - Tests
       - Shared/Models/Entry.swift
-      - Shared/Logic/Scheduler.swift
+      - Shared/Logic/Practice.swift
       - Shared/Logic/Rotation.swift
+      - Shared/Logic/Streak.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(DW_BUNDLE_PREFIX).dailyword.tests

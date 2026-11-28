@@ -29,8 +29,9 @@ struct DailyProvider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<DailyEntry>) -> Void) {
         let now = Date.now
         let entry = DailyEntry(date: now, snapshot: Vocab.snapshot(now: now))
-        // Refresh just after midnight for the new word and newly due reviews.
-        let tomorrow = Scheduler.dueDate(afterDays: 1, from: now).addingTimeInterval(60)
+        // Refresh just after midnight for the new word and the day's practice count.
+        let midnight = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now)) ?? now
+        let tomorrow = midnight.addingTimeInterval(60)
         completion(Timeline(entries: [entry], policy: .after(tomorrow)))
     }
 }
@@ -96,7 +97,11 @@ struct WordOfTheDayView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         case .systemLarge:
             VStack(alignment: .leading, spacing: 10) {
-                Headword(term: word.term, size: 40)
+                HStack(alignment: .firstTextBaseline) {
+                    Headword(term: word.term, size: 40)
+                    Spacer(minLength: 8)
+                    StreakBadge(days: entry.snapshot.streak)
+                }
                 Meta(word: word)
                 Text(word.definition)
                     .font(.system(.body, design: .serif))
@@ -120,7 +125,11 @@ struct WordOfTheDayView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         default: // medium
             VStack(alignment: .leading, spacing: 6) {
-                Headword(term: word.term, size: 30)
+                HStack(alignment: .firstTextBaseline) {
+                    Headword(term: word.term, size: 30)
+                    Spacer(minLength: 8)
+                    StreakBadge(days: entry.snapshot.streak)
+                }
                 Meta(word: word)
                 Spacer(minLength: 0)
                 Text(word.definition)
@@ -141,7 +150,7 @@ struct ReviewWidget: Widget {
                 .containerBackground(.background, for: .widget)
         }
         .configurationDisplayName("Review")
-        .description("Test yourself on a past word. Words you miss come back sooner.")
+        .description("Practice a past word. The ones you miss come up more often.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
@@ -154,20 +163,20 @@ struct ReviewWidgetView: View {
         let snap = entry.snapshot
         if let quiz = snap.quiz {
             if snap.quizRevealed {
-                answer(quiz, remaining: snap.dueCount)
+                answer(quiz)
             } else {
-                question(quiz, remaining: snap.dueCount)
+                question(quiz, reviewsToday: snap.reviewsToday)
             }
         } else {
-            caughtUp(next: snap.nextDue)
+            nothingYet
         }
     }
 
     /// The whole card is the reveal button.
-    private func question(_ quiz: Entry, remaining: Int) -> some View {
+    private func question(_ quiz: Entry, reviewsToday: Int) -> some View {
         Button(intent: RevealAnswerIntent(entryID: quiz.id)) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(remaining > 1 ? "\(remaining) to review" : "Review")
+                Text(reviewsToday < Practice.dailyGoal ? "\(reviewsToday) of \(Practice.dailyGoal) today" : "Practice")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 0)
@@ -182,7 +191,7 @@ struct ReviewWidgetView: View {
         .buttonStyle(.plain)
     }
 
-    private func answer(_ quiz: Entry, remaining: Int) -> some View {
+    private func answer(_ quiz: Entry) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(quiz.term)
                 .font(.system(family == .systemSmall ? .headline : .title3, design: .serif))
@@ -210,20 +219,15 @@ struct ReviewWidgetView: View {
         .widgetURL(DeepLink.url(for: quiz.id))
     }
 
-    private func caughtUp(next: Date?) -> some View {
+    private var nothingYet: some View {
         VStack(alignment: .leading, spacing: 4) {
+            StreakBadge(days: entry.snapshot.streak)
             Spacer(minLength: 0)
-            Text("Nothing to review.")
+            Text("Nothing to practice yet.")
                 .font(.system(.headline, design: .serif))
-            if let next {
-                Text("Next one \(next, style: .relative) from now.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } else {
-                Text("Today's word shows up here tomorrow.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            Text("Today's word joins your practice tomorrow.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .widgetURL(DeepLink.reviewURL)
@@ -231,6 +235,19 @@ struct ReviewWidgetView: View {
 }
 
 // MARK: - Pieces
+
+/// "12 days" once there's a streak worth mentioning; nothing otherwise.
+private struct StreakBadge: View {
+    let days: Int
+    var body: some View {
+        if days >= 2 {
+            Text("\(days) days")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.tint)
+                .accessibilityLabel("\(days) day streak")
+        }
+    }
+}
 
 private struct Headword: View {
     let term: String

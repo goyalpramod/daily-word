@@ -9,7 +9,7 @@ BIN="$(mktemp -d)/render"
 swiftc -O -suppress-warnings -parse-as-library -o "$BIN" \
   AppStore/Renderer/*.swift \
   Shared/Models/Entry.swift Shared/Logic/Theme.swift Shared/Logic/WordLibrary.swift Shared/Logic/Rotation.swift \
-  App/Views/EntryPage.swift
+  App/Views/EntryPage.swift App/Views/StreakStrip.swift Shared/Logic/Streak.swift
 
 "$BIN" Resources AppStore "$@"
 

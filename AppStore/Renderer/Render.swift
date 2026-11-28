@@ -107,7 +107,7 @@ struct Render {
             ("One new word,\nevery day.", "Words for feelings, people and conversation, with how to say them."),
             ("Know where every\nword comes from.", "Origins, roots, and the words that share them."),
             ("Practice right from\nyour home screen.", "Tap to see the meaning. Tell it whether you knew it."),
-            ("Words come back\nbefore you forget.", "Miss one and it returns tomorrow. Know it and it waits longer."),
+            ("Practice what\nyou need most.", "Words you miss come up more. Words you know come up less."),
             ("Add any word\nyou come across.", "Look it up, adjust it, and it joins your reviews."),
         ]
 
@@ -220,7 +220,7 @@ struct Render {
             let reviewEntry = secondCard ? quiz2 : quiz
             let revealed = secondCard ? phase(t, 19.4, 19.8) : phase(t, 16.0, 16.4)
             let pressed = secondCard ? 0 : phase(t, 17.8, 18.0) * (1 - phase(t, 18.2, 18.4))
-            let progress = secondCard ? 0.66 : 0.33
+            let progress = secondCard ? 0.6 : 0.4
             // Dip to blank and back while the next card comes in.
             let cardSwap = secondCard ? 1 - phase(t, 18.6, 18.9) : phase(t, 18.3, 18.6)
             let scene3 = device(tab: 1, dark: dark) {

@@ -222,11 +222,11 @@ struct WordWidgetSmall: View {
 
 struct ReviewWidgetQuestion: View {
     let entry: Entry
-    var remaining = 3
+    var reviewsToday = 2
     var body: some View {
         WidgetCard(width: 170, height: 170) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("\(remaining) to review").font(.caption).foregroundStyle(.secondary)
+                Text("\(reviewsToday) of 5 today").font(.caption).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
                 WidgetHeadword(term: entry.term, size: 24)
                 Text("Tap to see the meaning").font(.caption).foregroundStyle(.tertiary)

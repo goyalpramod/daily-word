@@ -3,8 +3,9 @@
 A deliberately quiet, free-forever vocabulary app for **macOS and iOS**, with home-screen and desktop **widgets**.
 
 - **One new word or phrase every day.** It's picked from 700+ hand-curated entries for real conversation: emotions, describing people, how people come across, discussion and argument, precise everyday words, articulate phrases, and idioms with their true origin stories.
-- **A quiz on a past word, right in the widget.** Tap *Reveal*, then *Got it* or *Missed*. Spaced repetition decides when each word comes back: words you know well return rarely, and words you miss return tomorrow.
+- **Practice on a past word, right in the widget.** Tap the card, then *Got it* or *Missed*. Each pick is the word you most need: often-missed and barely-practiced words come up most, mastered ones rarely, long-unseen ones drift back. Five a day, or keep going.
 - **Etymology for every entry.** Opening a word in the app shows its origin, its root, and other words that share it.
+- **A daily streak.** A quiet row of dots for the last seven days. Opening today's word or answering a review counts, and it syncs across your devices.
 - **Add your own words** from the Library (**+**). Look up any word or phrase with free, keyless sources, edit the result, and it joins your deck.
 - **Bonus word:** Wiktionary's Word of the Day, one tap to add.
 - **iCloud sync** of progress and your own words between your Mac and iPhone.
@@ -43,14 +44,14 @@ Set like a dictionary page: one large headword, New York for words and examples,
 |---|---|
 | Curated entries (read-only JSON, bundled into app + widget) | `Resources/Words/*.json`, schema in [`docs/WORD_SCHEMA.md`](docs/WORD_SCHEMA.md) |
 | Daily pick: a pure function of the date, so all your devices agree | `Shared/Logic/Rotation.swift` |
-| Spaced repetition (simplified SM-2) | `Shared/Logic/Scheduler.swift` |
+| Which word to practice next (Thompson sampling, a multi-armed bandit) | `Shared/Logic/Practice.swift` |
 | Progress and custom words (SwiftData, synced with CloudKit, shared with the widget via an App Group) | `Shared/Models/ProgressModels.swift`, `Shared/Logic/Vocab.swift` |
 | Widgets: Word of the Day, plus an interactive Review flashcard | `Widget/DailyWordWidgets.swift`, `Shared/Intents/ReviewIntents.swift` |
 | Lookup: dictionaryapi.dev + Wiktionary | `App/Services/LookupService.swift` |
 
 The curated content is **not** stored in the synced database. Only your progress and your own words are, which keeps iCloud from ever duplicating the library.
 
-**Review schedule:** a new word is first quizzed the next day. Then each correct answer schedules the next review: 3 days → 7 days → interval × ease (about 2.5×, capped at a year). A miss brings the word back tomorrow and lowers its ease, so it keeps coming back more often.
+**How practice picks a word:** every past word is an arm of a multi-armed bandit. For each pick, each word draws a random "chance you'll miss it" from Beta(misses + 1, rights + 1), plus a small boost that grows with days since you last saw it; the highest score wins. 10% of picks are uniformly random so mastered words never vanish. In a simulated pool, an often-missed word gets ~62% of picks, a new word ~28%, and a mastered word ~2%. Words join practice the day after you meet them; the daily goal is 5.
 
 ## Contributing words
 

@@ -17,6 +17,7 @@ struct RevealAnswerIntent: AppIntent {
 
     func perform() async throws -> some IntentResult {
         Vocab.setRevealed(entryID)
+        Vocab.recordActivity(in: ModelContext(DataStore.container))
         return .result()
     }
 }

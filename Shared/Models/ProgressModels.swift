@@ -11,30 +11,54 @@ import SwiftData
 final class ReviewState {
     var entryID: String = ""
     var introducedOn: Date = Date.now
-    var dueDate: Date = Date.now
-    var intervalDays: Int = 0
-    var ease: Double = 2.5
-    var streak: Int = 0
     var timesCorrect: Int = 0
     var timesWrong: Int = 0
     var lastReviewed: Date?
 
-    init(entryID: String, introducedOn: Date, dueDate: Date) {
+    // Unused since build 3 (practice is now picked by Practice.swift, not due dates).
+    // Kept so the iCloud schema only ever grows; removing fields isn't allowed in production.
+    var dueDate: Date = Date.now
+    var intervalDays: Int = 0
+    var ease: Double = 2.5
+    var streak: Int = 0
+
+    init(entryID: String, introducedOn: Date) {
         self.entryID = entryID
         self.introducedOn = introducedOn
-        self.dueDate = dueDate
     }
 
-    var schedulerState: Scheduler.State {
-        get { .init(intervalDays: intervalDays, ease: ease, streak: streak) }
-        set {
-            intervalDays = newValue.intervalDays
-            ease = newValue.ease
-            streak = newValue.streak
-        }
-    }
+    var strength: Double { Practice.strength(correct: timesCorrect, missed: timesWrong) }
 
-    var strength: Double { Scheduler.strength(streak: streak, intervalDays: intervalDays) }
+    var candidate: Practice.Candidate {
+        .init(id: entryID, correct: timesCorrect, missed: timesWrong, lastSeen: lastReviewed ?? introducedOn)
+    }
+}
+
+/// One answer in a review. Append-only, so records from different devices never
+/// conflict, and "how many reviews today" is just a count.
+@Model
+final class ReviewLog {
+    var entryID: String = ""
+    var reviewedAt: Date = Date.now
+    var correct: Bool = false
+
+    init(entryID: String, reviewedAt: Date, correct: Bool) {
+        self.entryID = entryID
+        self.reviewedAt = reviewedAt
+        self.correct = correct
+    }
+}
+
+/// A day you were active (opened today's word or answered a review).
+/// The streak is computed from these; see Streak.swift.
+@Model
+final class ActivityDay {
+    var day: String = ""          // "2026-11-25"
+    var recordedAt: Date = Date.now
+
+    init(day: String) {
+        self.day = day
+    }
 }
 
 /// A word or phrase you added yourself. The full `Entry` is stored as JSON so

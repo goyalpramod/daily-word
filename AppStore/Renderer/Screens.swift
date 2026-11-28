@@ -14,6 +14,7 @@ struct TodayContent: View {
         EntryPage(entry: entry, caption: "Tuesday, November 24") {
             VStack(alignment: .leading, spacing: 14) {
                 Divider().padding(.bottom, 10)
+                StreakStrip(summary: .sample).padding(.bottom, 12)
                 Text("Review 3 past words").font(.body.weight(.medium)).foregroundStyle(.tint)
                 (Text("Also today on Wiktionary: ").foregroundStyle(.secondary)
                  + Text("interplay").font(.system(.subheadline, design: .serif).italic()).foregroundStyle(Ink.color(dark)))
@@ -33,7 +34,7 @@ struct TodayContent: View {
 struct ReviewContent: View {
     let entry: Entry
     var dark = false
-    var progress = 0.33
+    var progress = 0.4
     var revealed = 1.0
     var pressed = 0.0
     var bottomInset: CGFloat = 110
@@ -49,6 +50,11 @@ struct ReviewContent: View {
             }
             .frame(height: 4)
             .padding(.top, topInset)
+            Text("\(Int((progress * 5).rounded())) of 5 today")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 8)
 
             Spacer()
             VStack(alignment: .leading, spacing: 18) {
@@ -246,5 +252,15 @@ struct EndCard: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(dark ? Color.black : Color.white)
         .environment(\.colorScheme, dark ? .dark : .light)
+    }
+}
+
+extension Streak.Summary {
+    /// 12 days in a row, the last week all active: what a regular user sees.
+    static var sample: Streak.Summary {
+        let cal = Calendar.current
+        let now = cal.date(from: DateComponents(year: 2026, month: 11, day: 24, hour: 9))!
+        let days = Set((0..<12).map { Streak.key(for: cal.date(byAdding: .day, value: -$0, to: now)!) })
+        return Streak.summary(activeDays: days, now: now)
     }
 }

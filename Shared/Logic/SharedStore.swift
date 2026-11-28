@@ -27,7 +27,7 @@ enum DataStore {
     static let container: ModelContainer = makeContainer()
 
     private static func makeContainer() -> ModelContainer {
-        let schema = Schema([ReviewState.self, CustomEntry.self])
+        let schema = Schema([ReviewState.self, CustomEntry.self, ActivityDay.self, ReviewLog.self])
         let group: ModelConfiguration.GroupContainer =
             SharedConfig.appGroupID.isEmpty ? .automatic : .identifier(SharedConfig.appGroupID)
 

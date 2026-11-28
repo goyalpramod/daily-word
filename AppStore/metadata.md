@@ -30,8 +30,11 @@ Open the app or glance at the widget. You get the word, how to say it, what it m
 KNOW WHERE IT CAME FROM
 Every entry explains its origin. Learn that "quarantine" means forty days, that "sycophant" literally means "fig-shower", and that the popular story behind "rule of thumb" is a myth. Words that share a root are one tap away.
 
-REVIEW WITHOUT OPENING THE APP
-The Review widget shows a past word. Tap to see the meaning, then tell it whether you knew it. Words you know well come back rarely; words you miss come back tomorrow. This is spaced repetition, the most reliable way to make words stick.
+PRACTICE WHAT YOU NEED MOST
+Every review picks the one past word you most need. Words you miss and words you've barely practiced come up often; words you know well come up rarely, and ones you haven't seen in a while drift back before you forget them. Do five a day right from the widget, or keep going in the app.
+
+BUILD A DAILY HABIT
+A quiet streak shows the days you've learned. Open today's word or answer a review and the day counts, on any of your devices. No nagging, no badges.
 
 ADD ANY WORD YOU MEET
 Heard a word you liked? Look it up in the app. Daily Word fetches the definition and origin, you adjust anything you want, and it joins your reviews.
@@ -42,6 +45,7 @@ Your progress and your own words sync privately through your iCloud account.
 WHAT'S INSIDE
 • 700+ hand-picked words and phrases with origins
 • Home screen, desktop and lock screen widgets
+• A daily streak to keep the habit going
 • Pronunciation you can hear
 • A library of every word you've learned
 
@@ -83,4 +87,4 @@ Free, all territories except China mainland. Free forever: never add a price or 
 First release.
 
 ## Notes for App Review
-Daily Word works without an account. A new word appears on the Today tab each day. Past words become due for review the day after you first see them, so on a fresh install the Review tab says "Nothing to review" until tomorrow. To try reviewing straight away: open Library → + → type "serendipity" → Look up → Add. That word is reviewed tomorrow too, but you can see the flow. Widgets: add "Word of the Day" and "Review" from the widget gallery.
+Daily Word works without an account. A new word appears on the Today tab each day. Words join practice the day after you first see them, so on a fresh install the Review tab says "Nothing to practice yet" until tomorrow. You can still see the lookup flow: Library → + → type "serendipity" → Look up → Add. Widgets: add "Word of the Day" and "Review" from the widget gallery.

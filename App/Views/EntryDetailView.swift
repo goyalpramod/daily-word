@@ -71,10 +71,16 @@ struct ProgressLine: View {
         VStack(alignment: .leading, spacing: 6) {
             Divider().padding(.bottom, 10)
             Text(summary).font(.subheadline)
-            Text("Learned \(state.introducedOn.formatted(date: .long, time: .omitted)). Next review \(state.dueDate.formatted(.relative(presentation: .named))).")
+            Text(dates)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
+    }
+
+    private var dates: String {
+        let learned = "Learned \(state.introducedOn.formatted(date: .long, time: .omitted))."
+        guard let last = state.lastReviewed else { return learned }
+        return learned + " Last practiced \(last.formatted(.relative(presentation: .named)))."
     }
 
     private var summary: String {

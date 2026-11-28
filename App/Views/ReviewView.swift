@@ -1,22 +1,32 @@
 import SwiftUI
 import SwiftData
 
-/// One word on an empty page. Tap to see the meaning, then say whether you knew it.
+/// One word at a time, picked by Practice: weak and rarely-seen words come up
+/// often, words you know well come up rarely. Aim for a few a day; keep going if you like.
 struct ReviewView: View {
     @Environment(\.modelContext) private var context
-    @State private var queue: [Entry] = []
-    @State private var total = 0
+    @Query private var logs: [ReviewLog]
+    @State private var current: Entry?
     @State private var revealed = false
-    @State private var reviewedCount = 0
-    @State private var correctCount = 0
+    @State private var keepGoing = false
+    @State private var loaded = false
+
+    private var reviewsToday: Int {
+        let start = Calendar.current.startOfDay(for: .now)
+        return logs.filter { $0.reviewedAt >= start }.count
+    }
 
     var body: some View {
         NavigationStack {
             Group {
-                if let current = queue.first {
-                    session(current)
+                if !loaded {
+                    Color.clear
+                } else if let current, reviewsToday < Practice.dailyGoal || keepGoing {
+                    card(current)
+                } else if current != nil {
+                    doneForToday
                 } else {
-                    finished
+                    nothingYet
                 }
             }
             #if os(iOS)
@@ -24,16 +34,25 @@ struct ReviewView: View {
             #endif
             .navigationDestination(for: EntryRoute.self) { EntryDetailView(entryID: $0.id) }
         }
-        .onAppear(perform: reload)
+        .onAppear {
+            if current == nil { current = Vocab.nextPractice(in: context) }
+            loaded = true
+        }
     }
 
-    private func session(_ entry: Entry) -> some View {
+    private func card(_ entry: Entry) -> some View {
         VStack(spacing: 0) {
-            // Progress through this session: a real sequence, so a bar is honest.
-            ProgressView(value: Double(total - queue.count), total: Double(max(total, 1)))
-                .progressViewStyle(.linear)
-                .tint(Color.accentColor)
-                .padding(.top, 12)
+            VStack(alignment: .leading, spacing: 8) {
+                ProgressView(value: Double(min(reviewsToday, Practice.dailyGoal)), total: Double(Practice.dailyGoal))
+                    .progressViewStyle(.linear)
+                    .tint(Color.accentColor)
+                Text(reviewsToday < Practice.dailyGoal
+                     ? "\(reviewsToday) of \(Practice.dailyGoal) today"
+                     : "\(reviewsToday) today")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.top, 12)
 
             Spacer()
 
@@ -53,6 +72,8 @@ struct ReviewView: View {
                             .foregroundStyle(.secondary)
                             .transition(.opacity)
                     }
+                    NavigationLink("Origin & related words", value: EntryRoute(id: entry.id))
+                        .font(.callout)
                 } else {
                     Text("Do you remember what it means? Tap to check.")
                         .font(.subheadline)
@@ -87,13 +108,28 @@ struct ReviewView: View {
         .pageColumn()
     }
 
-    private var finished: some View {
+    private var doneForToday: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(reviewedCount > 0 ? "Done for today." : "Nothing to review.")
+            Text("Done for today.")
                 .font(Theme.headword(36))
-            Text(reviewedCount > 0
-                 ? "You knew \(correctCount) of \(reviewedCount). Missed words come back tomorrow."
-                 : "Words return here on a schedule. The better you know one, the longer it stays away.")
+            Text("You practiced \(reviewsToday) words. Words you missed will come up more often.")
+                .font(Theme.body)
+                .foregroundStyle(.secondary)
+                .lineSpacing(4)
+            StreakView().padding(.top, 20)
+            Button("Keep practicing") { keepGoing = true }
+                .buttonStyle(.bordered)
+                .padding(.top, 12)
+        }
+        .pageColumn()
+        .frame(maxHeight: .infinity)
+    }
+
+    private var nothingYet: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Nothing to practice yet.")
+                .font(Theme.headword(36))
+            Text("Each word you learn joins your practice from the next day.")
                 .font(Theme.body)
                 .foregroundStyle(.secondary)
                 .lineSpacing(4)
@@ -102,23 +138,11 @@ struct ReviewView: View {
         .frame(maxHeight: .infinity)
     }
 
-    private func grade(_ entry: Entry, _ grade: Scheduler.Grade) {
+    private func grade(_ entry: Entry, _ grade: Practice.Grade) {
         Vocab.grade(id: entry.id, grade, in: context)
-        reviewedCount += 1
-        if grade == .correct { correctCount += 1 }
         withAnimation(.easeInOut(duration: 0.2)) {
             revealed = false
-            queue.removeFirst()
+            current = Vocab.nextPractice(in: context, excluding: [entry.id])
         }
-    }
-
-    private func reload() {
-        guard queue.isEmpty else { return }
-        let today = Vocab.todaysEntry(in: context)
-        queue = Vocab.dueEntries(in: context, excluding: today?.id)
-        total = queue.count
-        reviewedCount = 0
-        correctCount = 0
-        revealed = false
     }
 }

@@ -1,20 +1,27 @@
 import SwiftUI
 import SwiftData
 
-/// Today's word as a full page, with a quiet way into reviews at the bottom.
+/// Today's word as a full page, with a quiet way into practice at the bottom.
 struct TodayView: View {
     @Environment(Router.self) private var router
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
     @Query private var states: [ReviewState]
+    @Query private var logs: [ReviewLog]
 
     @State private var today: Entry?
     @State private var bonus: BonusWord?
     @State private var lookup: LookupTerm?
 
-    private var dueCount: Int {
-        let now = Date.now
-        return Set(states.filter { $0.dueDate <= now && $0.entryID != today?.id }.map(\.entryID)).count
+    private var reviewsToday: Int {
+        let start = Calendar.current.startOfDay(for: .now)
+        return logs.filter { $0.reviewedAt >= start }.count
+    }
+
+    /// Anything to practice yet? Words join practice the day after you meet them.
+    private var hasPastWords: Bool {
+        let start = Calendar.current.startOfDay(for: .now)
+        return states.contains { $0.introducedOn < start && $0.entryID != today?.id }
     }
 
     var body: some View {
@@ -49,17 +56,25 @@ struct TodayView: View {
     private var footer: some View {
         VStack(alignment: .leading, spacing: 14) {
             Divider().padding(.bottom, 10)
-            if dueCount > 0 {
-                Button { router.tab = .review } label: {
-                    Text("Review \(dueCount) past word\(dueCount == 1 ? "" : "s")")
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(Color.accentColor)
-                }
-                .buttonStyle(.plain)
-            } else {
-                Text("No reviews due. Past words return here when it's time.")
+            StreakView().padding(.bottom, 12)
+            if !hasPastWords {
+                Text("Past words join your practice from tomorrow.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+            } else {
+                Button { router.tab = .review } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(reviewsToday < Practice.dailyGoal ? "Practice past words" : "Practice more")
+                            .font(.body.weight(.medium))
+                            .foregroundStyle(Color.accentColor)
+                        Text(reviewsToday < Practice.dailyGoal
+                             ? "\(reviewsToday) of \(Practice.dailyGoal) today"
+                             : "Today's practice is done.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .buttonStyle(.plain)
             }
             if let bonus {
                 Button {
@@ -81,6 +96,7 @@ struct TodayView: View {
 
     private func load() async {
         today = Vocab.todaysEntry(in: context)
+        Vocab.recordActivity(in: context)
         Vocab.reloadWidgets()
         bonus = await BonusWordService().todaysWord()
     }

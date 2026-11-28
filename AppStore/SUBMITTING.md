@@ -49,6 +49,10 @@ Release builds use the *production* iCloud database, which starts empty.
 2. Pick the container `iCloud.io.github.goyalpramod.dailyword`.
 3. Click **Deploy Schema Changes…** (bottom left) → **Deploy**.
 
+Do this again whenever an update adds new kinds of synced data (for example build 2 added the streak's
+`ActivityDay` records). First run that build from Xcode once so the new record type exists in Development,
+then deploy, then submit.
+
 ## 2. Create the app in App Store Connect
 
 1. [appstoreconnect.apple.com](https://appstoreconnect.apple.com) → **Apps** → **+** → **New App**.
@@ -113,6 +117,67 @@ EU only: **Business → Trader status**: declare yourself a **non-trader** (you'
 ## 5. Submit
 
 On each platform's version page: **Add for Review** → **Submit to App Review**. Reviews usually take 1–3 days. You'll get an email either way.
+
+## Releasing an update
+
+Every update after 1.0 follows the same loop. Nothing here costs anything.
+
+### 1. Bump the version and build (in `project.yml`, not in Xcode)
+
+```yaml
+MARKETING_VERSION: "1.1"        # what people see; must be higher than the version that's live
+CURRENT_PROJECT_VERSION: "4"    # must be higher than every build you've ever uploaded
+```
+
+Then run `xcodegen generate`. Editing Xcode's General tab doesn't stick: regenerating the project overwrites it.
+
+| Situation | Change |
+|---|---|
+| Fixing a build that's still **in review / not yet released** | Build number only (version stays) |
+| Shipping a new release to people | Version **and** build number |
+
+### 2. If the update adds new synced data
+
+New SwiftData models or fields (like `ActivityDay` for the streak or `ReviewLog` for practice) must exist in
+iCloud's **production** schema before people get the update, or sync silently stops for them:
+
+1. Run the new build from Xcode on your Mac (⌘R) and use the new feature once. This creates the record types in *Development*.
+2. [icloud.developer.apple.com](https://icloud.developer.apple.com) → CloudKit Database → your container → **Deploy Schema Changes** → **Deploy**.
+
+Only ever *add* models or fields. Never rename or delete one; production iCloud schemas can't shrink.
+
+### 3. If the update changes how the app looks
+
+```bash
+scripts/render_store_assets.sh
+```
+
+Upload the new screenshots/previews in step 5. Screenshots must match what the build actually shows.
+
+### 4. Archive and upload, twice
+
+Xcode → destination **Any iOS Device (arm64)** → **Product → Archive** → **Distribute App → App Store Connect → Distribute**.
+Then the same with destination **Any Mac**.
+
+### 5. Create the version in App Store Connect
+
+Sidebar → the **+** next to **iOS App** → enter the new version (e.g. 1.1). Do the same next to **macOS App**. On each version page:
+
+- **What's New in This Version** (required for every version after 1.0). Keep it to what people notice, e.g.
+  *"Practice now picks the words you need most: ones you miss come up more, ones you know come up less."*
+- **Build** → **+** → pick the new build (appears 10–30 min after upload).
+- New screenshots, only if step 3 applied. Description, keywords and everything else carry over.
+- **Add for Review** → **Submit to App Review**.
+
+### Things that never need an update
+
+- **Promotional text**: edit it any time on the version page; it goes live without review.
+- **Support and privacy pages**: they're `docs/` on GitHub Pages; push and they update.
+
+### Changing only words
+
+The word lists ship inside the app, so adding or fixing words in `Resources/Words/` is a normal update (steps 1, 4, 5).
+Run `python3 scripts/validate_words.py` first.
 
 ## Costs
 

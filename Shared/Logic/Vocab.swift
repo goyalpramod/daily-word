@@ -7,6 +7,7 @@ import WidgetKit
 enum Vocab {
     private static let dailyPickKey = "dailyPick"         // "<dayIndex>|<entryID>"
     private static let revealedKey = "revealedQuizID"     // widget flashcard flipped?
+    private static let widgetCardKey = "widgetCardID"     // the card the widget is showing
 
     // MARK: - Looking things up
 
@@ -86,42 +87,98 @@ enum Vocab {
         return entry
     }
 
-    /// Adds an entry to your review deck; its first quiz is tomorrow.
+    /// Adds an entry to your practice pool; it can come up for practice from tomorrow.
     static func introduce(id: String, in context: ModelContext, now: Date = .now) {
         guard state(for: id, in: context) == nil else { return }
-        context.insert(ReviewState(entryID: id, introducedOn: now, dueDate: Scheduler.dueDate(afterDays: 1, from: now)))
+        context.insert(ReviewState(entryID: id, introducedOn: now))
         try? context.save()
     }
 
-    // MARK: - Reviews
+    // MARK: - Practice
 
-    /// Entries due for review, most overdue first. Today's new word is left out:
-    /// you only just learned it.
-    static func dueEntries(in context: ModelContext, now: Date = .now, excluding excludedID: String? = nil) -> [Entry] {
-        allStates(in: context).values
-            .filter { $0.dueDate <= now && $0.entryID != excludedID }
-            .sorted { ($0.dueDate, Rotation.stableHash($0.entryID)) < ($1.dueDate, Rotation.stableHash($1.entryID)) }
-            .compactMap { entry(id: $0.entryID, in: context) }
+    /// Words you can practice now: everything you met before today, except today's word.
+    static func practiceCandidates(in context: ModelContext, now: Date = .now) -> [Practice.Candidate] {
+        let startOfToday = Calendar.current.startOfDay(for: now)
+        let todayID = currentDailyPickID(now: now)
+        return allStates(in: context).values
+            .filter { $0.introducedOn < startOfToday && $0.entryID != todayID }
+            .map(\.candidate)
     }
 
-    static func nextDueDate(in context: ModelContext, now: Date = .now) -> Date? {
-        allStates(in: context).values.map(\.dueDate).filter { $0 > now }.min()
+    /// The next word to practice, chosen by Practice (Thompson sampling).
+    /// `excluding` keeps the word you just answered from coming straight back.
+    static func nextPractice(in context: ModelContext, now: Date = .now, excluding: Set<String> = []) -> Entry? {
+        var candidates = practiceCandidates(in: context, now: now)
+        while !candidates.isEmpty {
+            guard let id = Practice.pick(from: candidates, excluding: excluding, now: now) else { return nil }
+            if let entry = entry(id: id, in: context) { return entry }
+            candidates.removeAll { $0.id == id }   // e.g. a deleted custom word
+        }
+        return nil
     }
 
-    static func grade(id: String, _ grade: Scheduler.Grade, in context: ModelContext, now: Date = .now) {
+    static func reviewsToday(in context: ModelContext, now: Date = .now) -> Int {
+        let start = Calendar.current.startOfDay(for: now)
+        let descriptor = FetchDescriptor<ReviewLog>(predicate: #Predicate { $0.reviewedAt >= start })
+        return (try? context.fetchCount(descriptor)) ?? 0
+    }
+
+    static func grade(id: String, _ grade: Practice.Grade, in context: ModelContext, now: Date = .now) {
         guard let state = state(for: id, in: context) else { return }
-        state.schedulerState = Scheduler.next(state.schedulerState, grade: grade)
-        state.dueDate = Scheduler.dueDate(afterDays: state.intervalDays, from: now)
         state.lastReviewed = now
         switch grade {
         case .correct: state.timesCorrect += 1
         case .missed: state.timesWrong += 1
         }
+        context.insert(ReviewLog(entryID: id, reviewedAt: now, correct: grade == .correct))
         try? context.save()
         if SharedConfig.defaults.string(forKey: revealedKey) == id {
             SharedConfig.defaults.removeObject(forKey: revealedKey)
         }
+        if SharedConfig.defaults.string(forKey: widgetCardKey) == id {
+            SharedConfig.defaults.removeObject(forKey: widgetCardKey)   // the widget moves on
+        }
+        recordActivity(in: context, now: now)
         reloadWidgets()
+    }
+
+    /// The widget keeps showing the same card until you answer it, otherwise it
+    /// would reshuffle on every timeline refresh.
+    static func widgetCard(in context: ModelContext, now: Date = .now) -> Entry? {
+        let candidates = practiceCandidates(in: context, now: now)
+        if let stored = SharedConfig.defaults.string(forKey: widgetCardKey),
+           candidates.contains(where: { $0.id == stored }),
+           let entry = entry(id: stored, in: context) {
+            return entry
+        }
+        let next = nextPractice(in: context, now: now)
+        SharedConfig.defaults.set(next?.id, forKey: widgetCardKey)
+        return next
+    }
+
+    private static func currentDailyPickID(now: Date) -> String? {
+        guard let stored = SharedConfig.defaults.string(forKey: dailyPickKey) else { return nil }
+        let parts = stored.split(separator: "|", maxSplits: 1).map(String.init)
+        guard parts.count == 2, Int(parts[0]) == Rotation.dayIndex(for: now) else { return nil }
+        return parts[1]
+    }
+
+    // MARK: - Streak
+
+    /// Marks today as active. Safe to call often: it only writes once per day.
+    static func recordActivity(in context: ModelContext, now: Date = .now) {
+        let key = Streak.key(for: now)
+        var descriptor = FetchDescriptor<ActivityDay>(predicate: #Predicate { $0.day == key })
+        descriptor.fetchLimit = 1
+        guard ((try? context.fetch(descriptor)) ?? []).isEmpty else { return }
+        context.insert(ActivityDay(day: key))
+        try? context.save()
+        reloadWidgets()
+    }
+
+    static func streak(in context: ModelContext, now: Date = .now) -> Streak.Summary {
+        let days = Set(((try? context.fetch(FetchDescriptor<ActivityDay>())) ?? []).map(\.day))
+        return Streak.summary(activeDays: days, now: now)
     }
 
     // MARK: - Widget flashcard state
@@ -170,21 +227,20 @@ enum Vocab {
         var today: Entry?
         var quiz: Entry?
         var quizRevealed = false
-        var dueCount = 0
-        var nextDue: Date?
+        var reviewsToday = 0
+        var streak = 0
     }
 
     static func snapshot(now: Date = .now) -> Snapshot {
         let context = ModelContext(DataStore.container)
         let today = todaysEntry(in: context, now: now)
-        let due = dueEntries(in: context, now: now, excluding: today?.id)
-        let quiz = due.first
+        let quiz = widgetCard(in: context, now: now)
         return Snapshot(
             today: today,
             quiz: quiz,
             quizRevealed: quiz.map { isRevealed($0.id) } ?? false,
-            dueCount: due.count,
-            nextDue: due.isEmpty ? nextDueDate(in: context, now: now) : nil
+            reviewsToday: reviewsToday(in: context, now: now),
+            streak: streak(in: context, now: now).current
         )
     }
 
