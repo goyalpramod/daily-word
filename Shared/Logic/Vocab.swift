@@ -106,15 +106,23 @@ enum Vocab {
     }
 
     /// The next word to practice, chosen by Practice (Thompson sampling).
-    /// `excluding` keeps the word you just answered from coming straight back.
+    /// A word comes up at most once a day, so it never repeats within a session.
     static func nextPractice(in context: ModelContext, now: Date = .now, excluding: Set<String> = []) -> Entry? {
         var candidates = practiceCandidates(in: context, now: now)
+        let skip = excluding.union(practicedToday(in: context, now: now))
         while !candidates.isEmpty {
-            guard let id = Practice.pick(from: candidates, excluding: excluding, now: now) else { return nil }
+            guard let id = Practice.pick(from: candidates, excluding: skip, now: now) else { return nil }
             if let entry = entry(id: id, in: context) { return entry }
             candidates.removeAll { $0.id == id }   // e.g. a deleted custom word
         }
         return nil
+    }
+
+    /// IDs of words already answered today (on any device).
+    static func practicedToday(in context: ModelContext, now: Date = .now) -> Set<String> {
+        let start = Calendar.current.startOfDay(for: now)
+        let descriptor = FetchDescriptor<ReviewLog>(predicate: #Predicate { $0.reviewedAt >= start })
+        return Set(((try? context.fetch(descriptor)) ?? []).map(\.entryID))
     }
 
     static func reviewsToday(in context: ModelContext, now: Date = .now) -> Int {
@@ -148,6 +156,7 @@ enum Vocab {
         let candidates = practiceCandidates(in: context, now: now)
         if let stored = SharedConfig.defaults.string(forKey: widgetCardKey),
            candidates.contains(where: { $0.id == stored }),
+           !practicedToday(in: context, now: now).contains(stored),
            let entry = entry(id: stored, in: context) {
             return entry
         }
@@ -228,7 +237,11 @@ enum Vocab {
         var quiz: Entry?
         var quizRevealed = false
         var reviewsToday = 0
+        /// How many words can be practiced at all (met before today).
+        var poolSize = 0
         var streak = 0
+
+        var goal: Int { Practice.goal(poolSize: poolSize) }
     }
 
     static func snapshot(now: Date = .now) -> Snapshot {
@@ -240,6 +253,7 @@ enum Vocab {
             quiz: quiz,
             quizRevealed: quiz.map { isRevealed($0.id) } ?? false,
             reviewsToday: reviewsToday(in: context, now: now),
+            poolSize: practiceCandidates(in: context, now: now).count,
             streak: streak(in: context, now: now).current
         )
     }

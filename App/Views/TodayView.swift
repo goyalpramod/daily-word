@@ -18,11 +18,13 @@ struct TodayView: View {
         return logs.filter { $0.reviewedAt >= start }.count
     }
 
-    /// Anything to practice yet? Words join practice the day after you meet them.
-    private var hasPastWords: Bool {
+    /// Words you can practice: met before today. They join practice the day after you meet them.
+    private var poolSize: Int {
         let start = Calendar.current.startOfDay(for: .now)
-        return states.contains { $0.introducedOn < start && $0.entryID != today?.id }
+        return Set(states.filter { $0.introducedOn < start && $0.entryID != today?.id }.map(\.entryID)).count
     }
+    private var hasPastWords: Bool { poolSize > 0 }
+    private var goal: Int { Practice.goal(poolSize: poolSize) }
 
     var body: some View {
         @Bindable var router = router
@@ -64,11 +66,11 @@ struct TodayView: View {
             } else {
                 Button { router.tab = .review } label: {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(reviewsToday < Practice.dailyGoal ? "Practice past words" : "Practice more")
+                        Text(reviewsToday < goal ? "Practice past words" : "Practice more")
                             .font(.body.weight(.medium))
                             .foregroundStyle(Color.accentColor)
-                        Text(reviewsToday < Practice.dailyGoal
-                             ? "\(reviewsToday) of \(Practice.dailyGoal) today"
+                        Text(reviewsToday < goal
+                             ? "\(reviewsToday) of \(goal) today"
                              : "Today's practice is done.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)

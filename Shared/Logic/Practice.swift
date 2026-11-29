@@ -30,6 +30,9 @@ enum Practice {
 
     /// Reviews a day before the app says "done for today" (you can keep going).
     static let dailyGoal = 5
+
+    /// Each word comes up at most once a day, so the goal can't exceed how many words you have.
+    static func goal(poolSize: Int) -> Int { min(dailyGoal, poolSize) }
     /// Largest boost for a long-unseen word, on the same 0…1 scale as the miss chance.
     static let forgettingBoost = 0.3
     /// Days for the boost to reach ~63% of its maximum.
@@ -48,8 +51,7 @@ enum Practice {
             let score = score(c, now: now, using: &rng)
             if best == nil || score > best!.score { best = (c.id, score) }
         }
-        // If everything was excluded (e.g. you only have one past word), allow a repeat.
-        if best == nil, let only = candidates.first { return only.id }
+        // Everything excluded (e.g. every word already practiced today) → nothing to show.
         return best?.id
     }
 

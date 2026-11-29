@@ -165,18 +165,18 @@ struct ReviewWidgetView: View {
             if snap.quizRevealed {
                 answer(quiz)
             } else {
-                question(quiz, reviewsToday: snap.reviewsToday)
+                question(quiz, reviewsToday: snap.reviewsToday, goal: snap.goal)
             }
         } else {
-            nothingYet
+            if snap.poolSize > 0 { doneToday } else { nothingYet }
         }
     }
 
     /// The whole card is the reveal button.
-    private func question(_ quiz: Entry, reviewsToday: Int) -> some View {
+    private func question(_ quiz: Entry, reviewsToday: Int, goal: Int) -> some View {
         Button(intent: RevealAnswerIntent(entryID: quiz.id)) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(reviewsToday < Practice.dailyGoal ? "\(reviewsToday) of \(Practice.dailyGoal) today" : "Practice")
+                Text(reviewsToday < goal ? "\(reviewsToday) of \(goal) today" : "Practice")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 0)
@@ -217,6 +217,20 @@ struct ReviewWidgetView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .widgetURL(DeepLink.url(for: quiz.id))
+    }
+
+    private var doneToday: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            StreakBadge(days: entry.snapshot.streak)
+            Spacer(minLength: 0)
+            Text("Done for today.")
+                .font(.system(.headline, design: .serif))
+            Text("Every word you know has been practiced.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .widgetURL(DeepLink.reviewURL)
     }
 
     private var nothingYet: some View {

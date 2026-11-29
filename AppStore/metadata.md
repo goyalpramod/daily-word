@@ -87,4 +87,4 @@ Free, all territories except China mainland. Free forever: never add a price or 
 First release.
 
 ## Notes for App Review
-Daily Word works without an account. A new word appears on the Today tab each day. Words join practice the day after you first see them, so on a fresh install the Review tab says "Nothing to practice yet" until tomorrow. You can still see the lookup flow: Library → + → type "serendipity" → Look up → Add. Widgets: add "Word of the Day" and "Review" from the widget gallery.
+Daily Word works without an account. A new word appears on the Today tab each day. Words join practice the day after you first see them, so on a fresh install the Review tab says "Nothing to practice yet" until tomorrow. You can still see the lookup flow: Library → + → type "petrichor" → Look up → Add. Full answers to App Review's questions: AppStore/review-notes.md. Widgets: add "Word of the Day" and "Review" from the widget gallery.

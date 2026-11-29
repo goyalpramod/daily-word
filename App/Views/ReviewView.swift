@@ -10,6 +10,9 @@ struct ReviewView: View {
     @State private var revealed = false
     @State private var keepGoing = false
     @State private var loaded = false
+    @State private var poolSize = 0
+
+    private var goal: Int { Practice.goal(poolSize: poolSize) }
 
     private var reviewsToday: Int {
         let start = Calendar.current.startOfDay(for: .now)
@@ -21,12 +24,13 @@ struct ReviewView: View {
             Group {
                 if !loaded {
                     Color.clear
-                } else if let current, reviewsToday < Practice.dailyGoal || keepGoing {
-                    card(current)
-                } else if current != nil {
-                    doneForToday
-                } else {
+                } else if poolSize == 0 {
                     nothingYet
+                } else if let current, reviewsToday < goal || keepGoing {
+                    card(current)
+                } else {
+                    // Goal reached, or every word you know has been practiced today.
+                    doneForToday(canContinue: current != nil)
                 }
             }
             #if os(iOS)
@@ -35,6 +39,7 @@ struct ReviewView: View {
             .navigationDestination(for: EntryRoute.self) { EntryDetailView(entryID: $0.id) }
         }
         .onAppear {
+            poolSize = Vocab.practiceCandidates(in: context).count
             if current == nil { current = Vocab.nextPractice(in: context) }
             loaded = true
         }
@@ -43,12 +48,12 @@ struct ReviewView: View {
     private func card(_ entry: Entry) -> some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
-                ProgressView(value: Double(min(reviewsToday, Practice.dailyGoal)), total: Double(Practice.dailyGoal))
+                ProgressView(value: Double(min(reviewsToday, goal)), total: Double(max(goal, 1)))
                     .progressViewStyle(.linear)
                     .tint(Color.accentColor)
-                Text(reviewsToday < Practice.dailyGoal
-                     ? "\(reviewsToday) of \(Practice.dailyGoal) today"
-                     : "\(reviewsToday) today")
+                Text(reviewsToday < goal
+                     ? "\(reviewsToday) of \(goal) today"
+                     : "\(reviewsToday) of \(poolSize) words today")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -108,18 +113,22 @@ struct ReviewView: View {
         .pageColumn()
     }
 
-    private var doneForToday: some View {
+    private func doneForToday(canContinue: Bool) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Done for today.")
                 .font(Theme.headword(36))
-            Text("You practiced \(reviewsToday) words. Words you missed will come up more often.")
+            Text(canContinue
+                 ? "You practiced \(reviewsToday) words. Words you missed will come up more often."
+                 : "You've practiced every word you know today. New words join your practice the day after you learn them.")
                 .font(Theme.body)
                 .foregroundStyle(.secondary)
                 .lineSpacing(4)
             StreakView().padding(.top, 20)
-            Button("Keep practicing") { keepGoing = true }
-                .buttonStyle(.bordered)
-                .padding(.top, 12)
+            if canContinue {
+                Button("Keep practicing") { keepGoing = true }
+                    .buttonStyle(.bordered)
+                    .padding(.top, 12)
+            }
         }
         .pageColumn()
         .frame(maxHeight: .infinity)

@@ -48,11 +48,29 @@ final class PracticeTests: XCTestCase {
         XCTAssertGreaterThan(counts["forgotten", default: 0], counts["recent", default: 0])
     }
 
-    func testExcludedWordIsSkippedUnlessItIsTheOnlyOne() {
+    func testExcludedWordsAreNeverPicked() {
         let a = Practice.Candidate(id: "a", correct: 0, missed: 5, lastSeen: daysAgo(1))
         let b = Practice.Candidate(id: "b", correct: 5, missed: 0, lastSeen: daysAgo(1))
-        XCTAssertNil(tally([a, b], trials: 200, excluding: ["a"])["a"])
-        XCTAssertEqual(tally([a], trials: 10, excluding: ["a"])["a"], 10)
+        XCTAssertNil(tally([a, b], trials: 500, excluding: ["a"])["a"], "practiced-today words must not repeat")
+        XCTAssertTrue(tally([a], trials: 10, excluding: ["a"]).isEmpty, "nothing left → no pick, not a repeat")
+    }
+
+    func testGoalNeverExceedsPool() {
+        XCTAssertEqual(Practice.goal(poolSize: 0), 0)
+        XCTAssertEqual(Practice.goal(poolSize: 2), 2)
+        XCTAssertEqual(Practice.goal(poolSize: 40), Practice.dailyGoal)
+    }
+
+    func testDailySessionNeverRepeatsAWord() {
+        // Simulate a day: pick, mark practiced, repeat until the pool runs out.
+        let pool = (0..<4).map { Practice.Candidate(id: "w\($0)", correct: $0, missed: 3 - $0, lastSeen: daysAgo(2)) }
+        var rng = SeededGenerator(seed: 9)
+        var practiced = Set<String>()
+        while let id = Practice.pick(from: pool, excluding: practiced, now: now, using: &rng) {
+            XCTAssertFalse(practiced.contains(id))
+            practiced.insert(id)
+        }
+        XCTAssertEqual(practiced.count, pool.count)
     }
 
     func testEmptyPoolPicksNothing() {
