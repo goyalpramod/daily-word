@@ -55,6 +55,14 @@ final class PracticeTests: XCTestCase {
         XCTAssertTrue(tally([a], trials: 10, excluding: ["a"]).isEmpty, "nothing left → no pick, not a repeat")
     }
 
+    func testWidgetStopsAtTheDailyGoal() {
+        XCTAssertTrue(Practice.goalOpen(reviewsToday: 4, poolSize: 40))
+        XCTAssertFalse(Practice.goalOpen(reviewsToday: 5, poolSize: 40), "after 5 the widget shows Done")
+        XCTAssertFalse(Practice.goalOpen(reviewsToday: 9, poolSize: 40))
+        XCTAssertFalse(Practice.goalOpen(reviewsToday: 2, poolSize: 2), "small pool: goal is the pool size")
+        XCTAssertFalse(Practice.goalOpen(reviewsToday: 0, poolSize: 0))
+    }
+
     func testGoalNeverExceedsPool() {
         XCTAssertEqual(Practice.goal(poolSize: 0), 0)
         XCTAssertEqual(Practice.goal(poolSize: 2), 2)

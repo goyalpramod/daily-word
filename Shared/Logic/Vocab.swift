@@ -247,13 +247,16 @@ enum Vocab {
     static func snapshot(now: Date = .now) -> Snapshot {
         let context = ModelContext(DataStore.container)
         let today = todaysEntry(in: context, now: now)
-        let quiz = widgetCard(in: context, now: now)
+        let reviews = reviewsToday(in: context, now: now)
+        let pool = practiceCandidates(in: context, now: now).count
+        // The widget offers practice only until today's goal is met.
+        let quiz = Practice.goalOpen(reviewsToday: reviews, poolSize: pool) ? widgetCard(in: context, now: now) : nil
         return Snapshot(
             today: today,
             quiz: quiz,
             quizRevealed: quiz.map { isRevealed($0.id) } ?? false,
-            reviewsToday: reviewsToday(in: context, now: now),
-            poolSize: practiceCandidates(in: context, now: now).count,
+            reviewsToday: reviews,
+            poolSize: pool,
             streak: streak(in: context, now: now).current
         )
     }

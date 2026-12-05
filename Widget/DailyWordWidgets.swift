@@ -87,7 +87,11 @@ struct WordOfTheDayView: View {
         #endif
         case .systemSmall:
             VStack(alignment: .leading, spacing: 6) {
-                Headword(term: word.term, size: 26)
+                HStack(alignment: .firstTextBaseline) {
+                    Headword(term: word.term, size: 26)
+                    Spacer(minLength: 4)
+                    StreakBadge(days: entry.snapshot.streak)
+                }
                 Text(word.definition)
                     .font(.system(.footnote, design: .serif))
                     .foregroundStyle(.secondary)
@@ -168,7 +172,7 @@ struct ReviewWidgetView: View {
                 question(quiz, reviewsToday: snap.reviewsToday, goal: snap.goal)
             }
         } else {
-            if snap.poolSize > 0 { doneToday } else { nothingYet }
+            if snap.poolSize > 0 { doneToday(reviews: snap.reviewsToday, goal: snap.goal) } else { nothingYet }
         }
     }
 
@@ -176,9 +180,13 @@ struct ReviewWidgetView: View {
     private func question(_ quiz: Entry, reviewsToday: Int, goal: Int) -> some View {
         Button(intent: RevealAnswerIntent(entryID: quiz.id)) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(reviewsToday < goal ? "\(reviewsToday) of \(goal) today" : "Practice")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                HStack {
+                    Text("\(reviewsToday) of \(goal) today")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 4)
+                    StreakBadge(days: entry.snapshot.streak)
+                }
                 Spacer(minLength: 0)
                 Headword(term: quiz.term, size: family == .systemSmall ? 24 : 30)
                 Text("Tap to see the meaning")
@@ -193,10 +201,14 @@ struct ReviewWidgetView: View {
 
     private func answer(_ quiz: Entry) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(quiz.term)
-                .font(.system(family == .systemSmall ? .headline : .title3, design: .serif))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+            HStack(alignment: .firstTextBaseline) {
+                Text(quiz.term)
+                    .font(.system(family == .systemSmall ? .headline : .title3, design: .serif))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Spacer(minLength: 4)
+                StreakBadge(days: entry.snapshot.streak)
+            }
             Text(quiz.definition)
                 .font(.system(.caption, design: .serif))
                 .foregroundStyle(.secondary)
@@ -219,13 +231,15 @@ struct ReviewWidgetView: View {
         .widgetURL(DeepLink.url(for: quiz.id))
     }
 
-    private var doneToday: some View {
+    private func doneToday(reviews: Int, goal: Int) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             StreakBadge(days: entry.snapshot.streak)
             Spacer(minLength: 0)
             Text("Done for today.")
                 .font(.system(.headline, design: .serif))
-            Text("Every word you know has been practiced.")
+            Text(reviews >= Practice.dailyGoal
+                 ? "\(reviews) words practiced. Keep going in the app."
+                 : "Every word you know has been practiced.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -251,14 +265,18 @@ struct ReviewWidgetView: View {
 // MARK: - Pieces
 
 /// "12 days" once there's a streak worth mentioning; nothing otherwise.
+/// Streak counter, text only: "Day 12".
 private struct StreakBadge: View {
     let days: Int
     var body: some View {
-        if days >= 2 {
-            Text("\(days) days")
-                .font(.caption.weight(.medium))
+        if days >= 1 {
+            Text("Day \(days)")
+                .font(.caption.weight(.semibold))
+                .monospacedDigit()
                 .foregroundStyle(.tint)
-                .accessibilityLabel("\(days) day streak")
+                .lineLimit(1)
+                .fixedSize()
+                .accessibilityLabel("\(days)-day streak")
         }
     }
 }

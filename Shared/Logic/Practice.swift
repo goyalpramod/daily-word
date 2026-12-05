@@ -33,6 +33,11 @@ enum Practice {
 
     /// Each word comes up at most once a day, so the goal can't exceed how many words you have.
     static func goal(poolSize: Int) -> Int { min(dailyGoal, poolSize) }
+
+    /// Whether today's goal is still open. The widget stops here; the app lets you choose to keep going.
+    static func goalOpen(reviewsToday: Int, poolSize: Int) -> Bool {
+        reviewsToday < goal(poolSize: poolSize)
+    }
     /// Largest boost for a long-unseen word, on the same 0…1 scale as the miss chance.
     static let forgettingBoost = 0.3
     /// Days for the boost to reach ~63% of its maximum.

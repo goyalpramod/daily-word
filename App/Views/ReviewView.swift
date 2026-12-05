@@ -26,7 +26,7 @@ struct ReviewView: View {
                     Color.clear
                 } else if poolSize == 0 {
                     nothingYet
-                } else if let current, reviewsToday < goal || keepGoing {
+                } else if let current, Practice.goalOpen(reviewsToday: reviewsToday, poolSize: poolSize) || keepGoing {
                     card(current)
                 } else {
                     // Goal reached, or every word you know has been practiced today.
